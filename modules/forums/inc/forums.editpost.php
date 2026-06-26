@@ -8,7 +8,10 @@
  */
 
 use cot\exceptions\NotFoundHttpException;
+use cot\modules\forums\inc\ForumsPostsService;
 use cot\modules\forums\inc\ForumsTopicsRepository;
+use cot\security\ForumsPermissionPolicy;
+use cot\security\HookSecurity;
 
 defined('COT_CODE') or die('Wrong URL');
 
@@ -36,9 +39,11 @@ if ($rowpost = $sql_forums->fetch()) {
 	[Cot::$usr['auth_read'], Cot::$usr['auth_write'], Cot::$usr['isadmin']] = cot_auth('forums', $s);
 
 	/* === Hook === */
+	$hookRightsSnap = HookSecurity::snapshotUserRights();
 	foreach (cot_getextplugins('forums.editpost.rights') as $pl) {
 		include $pl;
 	}
+	HookSecurity::enforceNoEscalation($hookRightsSnap, 'forums.editpost.rights');
 	/* ===== */
 
 	if (
@@ -73,11 +78,19 @@ if (isset(Cot::$cfg['legacyMode']) && Cot::$cfg['legacyMode']) {
 }
 
 if ($a == 'update') {
+	cot_check_xp();
+
 	/* === Hook === */
 	foreach (cot_getextplugins('forums.editpost.update.first') as $pl) {
 		include $pl;
 	}
 	/* ===== */
+
+	ForumsPermissionPolicy::requireEditPost($rowpost, $s);
+
+	if ($topic['ft_state'] && !Cot::$usr['isadmin']) {
+		cot_die_message(603, true);
+	}
 
 	$rtopic['ft_title'] = cot_import('rtopictitle', 'P', 'TXT', 255);
 	$rtopic['ft_desc'] = cot_import('rtopicdesc', 'P', 'TXT', 255);
@@ -115,7 +128,7 @@ if ($a == 'update') {
 
     if (cot_error_found()) {
         cot_redirect(
-            cot_url('forums', ['m' => 'editpost', 's' => 'general', 'q' => $q, 'p' => $p, 'd' => $d, 'x' => Cot::$sys['xk']], '', true)
+            cot_url('forums', ['m' => 'editpost', 's' => $s, 'q' => $q, 'p' => $p, 'd' => $d, 'x' => Cot::$sys['xk']], '', true)
         );
     }
 
@@ -261,7 +274,7 @@ if (Cot::$db->query("SELECT fp_id FROM $db_forum_posts WHERE fp_topicid = $q ORD
 $t->assign([
     'FORUMS_EDITPOST_TITLE' => Cot::$L['forums_editPost'],
     'FORUMS_EDITPOST_BREADCRUMBS' => $toptitle,
-	'FORUMS_EDITPOST_SUBTITLE' => Cot::$L['forums_postedby'] . ": <a href=\"users.php?m=details&id=" . $rowpost['fp_posterid'] . "\">" . $rowpost['fp_postername'] . "</a> @ " . cot_date('datetime_medium', $rowpost['fp_updated']),
+	'FORUMS_EDITPOST_SUBTITLE' => Cot::$L['forums_postedby'] . ": <a href=\"users.php?m=details&id=" . $rowpost['fp_posterid'] . "\">" . htmlspecialchars($rowpost['fp_postername'], ENT_QUOTES, 'UTF-8') . "</a> @ " . cot_date('datetime_medium', $rowpost['fp_updated']),
 	'FORUMS_EDITPOST_UPDATED' => cot_date('datetime_medium', $rowpost['fp_updated']),
 	'FORUMS_EDITPOST_UPDATED_STAMP' => $rowpost['fp_updated'],
 	'FORUMS_EDITPOST_FORM_ACTION' => cot_url('forums', "m=editpost&a=update&s=" . $s . "&q=" . $q . "&p=" . $p . '&d=' . $durl . "&" . cot_xg()),

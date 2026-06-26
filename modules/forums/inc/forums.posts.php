@@ -15,6 +15,8 @@ use cot\modules\forums\inc\ForumsPostsRepository;
 use cot\modules\forums\inc\ForumsPostsService;
 use cot\modules\forums\inc\ForumsTopicsControlService;
 use cot\modules\forums\inc\ForumsTopicsRepository;
+use cot\security\ForumsPermissionPolicy;
+use cot\security\HookSecurity;
 
 defined('COT_CODE') or die('Wrong URL');
 
@@ -72,9 +74,11 @@ isset(Cot::$structure['forums'][$s]) || cot_die(true, true);
 list(Cot::$usr['auth_read'], Cot::$usr['auth_write'], Cot::$usr['isadmin']) = cot_auth('forums', $s);
 
 /* === Hook === */
+$hookRightsSnap = HookSecurity::snapshotUserRights();
 foreach (cot_getextplugins('forums.posts.rights') as $pl) {
 	include $pl;
 }
+HookSecurity::enforceNoEscalation($hookRightsSnap, 'forums.posts.rights');
 /* ===== */
 
 cot_block(Cot::$usr['auth_read']);
@@ -83,8 +87,16 @@ $sys['sublocation'] = Cot::$structure['forums'][$s]['title'];
 
 if ($a == 'newpost' && !empty($s) && !empty($q)) {
 	cot_shield_protect();
+	cot_check_xp();
 
-	Cot::$db->query("SELECT ft_state FROM $db_forum_topics WHERE ft_id = $q")->fetchColumn() && cot_die();
+	$topicForPolicy = Cot::$db->query(
+        'SELECT ft_state, ft_cat FROM ' . Cot::$db->forum_topics . ' WHERE ft_id = ?',
+        $q
+    )->fetch();
+	if (!$topicForPolicy || $topicForPolicy['ft_cat'] !== $s) {
+		cot_die_message(403, true);
+	}
+	ForumsPermissionPolicy::requireReply($s, $topicForPolicy);
 
 	$sql_forums = Cot::$db->query("SELECT fp_id, fp_text, fp_posterid, fp_creation, fp_updated, fp_updater FROM $db_forum_posts
 		WHERE fp_topicid = $q ORDER BY fp_creation DESC LIMIT 1");
@@ -211,9 +223,7 @@ if ($a == 'newpost' && !empty($s) && !empty($q)) {
     if ($post === null) {
         throw new NotFoundHttpException();
     }
-    if (!ForumsPostsService::getInstance()->canEdit($post, Cot::$usr['isadmin'])) {
-        throw new ForbiddenHttpException();
-    }
+    ForumsPermissionPolicy::requireDeletePost($post, (string) $post['fp_cat']);
 
 	// If the post is first in the topic, then delete entire topic or show an error
     $firstPost = $postsRepository->getFirstPostInTopic($post['fp_topicid']);

@@ -132,7 +132,14 @@ if ($cfg['multihost']) {
 	$cfg['mainurl'] = mb_substr($sys['abs_url'], 0, -1);
 }
 
-session_set_cookie_params(0, $sys['site_uri'], '.' . $sys['domain']);
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => $sys['site_uri'],
+    'domain' => '.' . $sys['domain'],
+    'secure' => !empty($sys['secure']),
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
 
 session_start();
 
@@ -487,7 +494,10 @@ if ($usr['id'] == 0) {
 	}
 	$usr['auth'] = $cot_guest_auth;
 	unset($cot_guest_auth);
-	$sys['xk'] = mb_strtoupper(dechex(crc32($sys['site_id']))); // Site related key for guests
+	if (empty($_SESSION['cot_guest_xk'])) {
+		$_SESSION['cot_guest_xk'] = cot_unique(32);
+	}
+	$sys['xk'] = $_SESSION['cot_guest_xk'];
 }
 
 $lang = $usr['lang'];

@@ -232,6 +232,18 @@ function cot_extension_install($extensionCode, $isModule = false, $update = fals
 		return false;
 	}
 
+	if (!empty($info['Hooks']) && class_exists('cot\\security\\PluginManifest')) {
+		if (\cot\security\PluginManifest::hasSensitiveHooks((string) $info['Hooks'])) {
+			if (class_exists('cot\\security\\AuditLog')) {
+				\cot\security\AuditLog::security(
+					'sensitive_extension_hooks',
+					"$extensionCode: " . $info['Hooks']
+				);
+			}
+			cot_message('Extension uses sensitive hooks — security review required before production.', 'warning');
+		}
+	}
+
 	// Check versions
 	$res = Cot::$db->query('SELECT ct_version FROM ' . Cot::$db->core . ' WHERE ct_code = ?', $extensionCode);
 	if ($res->rowCount() == 1) {

@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace cot\modules\page\inc;
 
 use Cot;
+use cot\security\PagePermissionPolicy;
 use cot\services\ItemService;
 use cot\traits\GetInstanceTrait;
 use Throwable;
@@ -45,6 +46,8 @@ class PageControlService
         if (empty($pageData)) {
             return false;
         }
+
+        PagePermissionPolicy::requireDeletePage($pageData);
 
         if (isset(Cot::$cfg['legacyMode']) && Cot::$cfg['legacyMode']) {
             // @deprecated in 0.9.26

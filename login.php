@@ -8,6 +8,7 @@
  */
 
 use cot\serverEvents\ServerEventsObserverService;
+use cot\security\PasswordHasher;
 
 // Environment
 const COT_CODE = true;
@@ -99,26 +100,19 @@ if ($a === 'check') {
         ? 'user_email'
         : 'user_name';
 
-	// Load salt and algo from db
-    $rmdpass = '';
-    if (!empty($rusername) && !empty($rpassword)) {
+    $row = null;
+    if (!empty($rusername) && $rpassword !== '') {
         $sql = Cot::$db->query(
-            'SELECT user_passsalt, user_passfunc FROM ' . Cot::$db->users . " WHERE {$loginParam}=?",
-            $rusername
+            'SELECT * FROM ' . Cot::$db->users . " WHERE {$loginParam}=?",
+            [$rusername]
         );
-        if ($sql->rowCount() == 0) {
-            // If login has e-mail format, try to find it as user_name
+        if ($sql->rowCount() === 0) {
             $sql = Cot::$db->query(
-                'SELECT user_passsalt, user_passfunc FROM ' . Cot::$db->users . ' WHERE user_name=?',
-                $rusername
+                'SELECT * FROM ' . Cot::$db->users . ' WHERE user_name=?',
+                [$rusername]
             );
         }
-
-        if ($sql->rowCount() == 1) {
-            $hash_params = $sql->fetch();
-            $rmdpass = cot_hash($rpassword, $hash_params['user_passsalt'], $hash_params['user_passfunc']);
-            unset($hash_params);
-        }
+        $row = $sql->fetch();
     }
 
 	/**
@@ -127,15 +121,22 @@ if ($a === 'check') {
 	 */
     $userSelectCondition = null;
     $userSelectParams = [];
+    $passwordVerified = false;
 
     if (isset(Cot::$cfg['legacyMode']) && Cot::$cfg['legacyMode']) {
         /** @deprecated Will be removed in 1.0.0 */
         $user_select_condition = null;
     }
 
-    if (!empty($rusername) && !empty($rmdpass)) {
-        $userSelectCondition = "$loginParam = :login_param AND user_password = :password";
-        $userSelectParams = ['login_param' => $rusername, 'password' => $rmdpass];
+    if ($row && PasswordHasher::verify(
+        $rpassword,
+        (string) $row['user_password'],
+        (string) $row['user_passfunc'],
+        (string) $row['user_passsalt']
+    )) {
+        $passwordVerified = true;
+        $userSelectCondition = 'user_id = :user_id';
+        $userSelectParams = ['user_id' => (int) $row['user_id']];
     }
 
 	/* === Hook for the plugins === */
@@ -161,20 +162,6 @@ if ($a === 'check') {
 
 	$sql = Cot::$db->query($query . $userSelectCondition, $userSelectParams);
 
-	/*
-	    Checking if we got any entries with the current login conditions,
-		only may fail when user name has e-mail format or user is not registered,
-		added for compatibility, because disallowed using e-mail as login on registration
-	*/
-	if ($sql->rowCount() == 0) {
-		// If login has e-mail format, try to find it as user_name
-		$userSelectCondition2 = "user_password = " . Cot::$db->quote($rmdpass)
-            . " AND user_name = " . Cot::$db->quote($rusername);
-
-		// Query the database
-		$sql = Cot::$db->query($query . $userSelectCondition2);
-	}
-
     $row = $sql->fetch();
 
     if (!$row) {
@@ -189,6 +176,12 @@ if ($a === 'check') {
         /* ===== */
 
         cot_redirect(cot_url('message', 'msg=151', '', true));
+    }
+
+    if ($passwordVerified && PasswordHasher::needsRehash((string) $row['user_password'], (string) $row['user_passfunc'])) {
+        $newHash = PasswordHasher::hash($rpassword);
+        Cot::$db->update(Cot::$db->users, $newHash, 'user_id = ?', [(int) $row['user_id']]);
+        cot_log('Password rehashed for user #' . $row['user_id'], 'sec', 'users', 'done');
     }
 
     $row['user_id'] = (int) $row['user_id'];

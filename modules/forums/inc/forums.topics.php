@@ -12,6 +12,8 @@ use cot\modules\forums\inc\ForumsDictionary;
 use cot\modules\forums\inc\ForumsHelper;
 use cot\modules\forums\inc\ForumsTopicsControlService;
 use cot\modules\forums\inc\ForumsTopicsHelper;
+use cot\security\ForumsPermissionPolicy;
+use cot\security\HookSecurity;
 
 defined('COT_CODE') or die('Wrong URL');
 
@@ -31,15 +33,18 @@ cot_die(empty($s) || !isset(Cot::$structure['forums'][$s]), true);
 [Cot::$usr['auth_read'], Cot::$usr['auth_write'], Cot::$usr['isadmin']] = cot_auth('forums', $s);
 
 /* === Hook === */
+$hookRightsSnap = HookSecurity::snapshotUserRights();
 foreach (cot_getextplugins('forums.topics.rights') as $pl) {
 	include $pl;
 }
+HookSecurity::enforceNoEscalation($hookRightsSnap, 'forums.topics.rights');
 /* ===== */
 
 cot_block(Cot::$usr['auth_read']);
 
 if (Cot::$usr['isadmin'] && !empty($q) && !empty($a)) {
 	cot_check_xg();
+	ForumsPermissionPolicy::assertTopicInSection((int) $q, $s);
 	switch($a) {
 		case 'delete':
             ForumsTopicsControlService::getInstance()->delete($q);
@@ -62,7 +67,7 @@ if (Cot::$usr['isadmin'] && !empty($q) && !empty($a)) {
             }
 
             $topic = Cot::$db->query(
-                "SELECT ft_title, ft_desc, ft_mode, ft_creationdate, ft_firstposterid, ft_firstpostername" .
+                "SELECT ft_title, ft_desc, ft_mode, ft_creationdate, ft_firstposterid, ft_firstpostername, ft_preview" .
                 " FROM " . Cot::$db->forum_topics . " WHERE ft_id = :topicId AND ft_cat = :cat",
                 ['cat' => $s, 'topicId' => $q]
             )->fetch();

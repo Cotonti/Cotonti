@@ -167,12 +167,13 @@ if ($a === 'request' && $email !== '') {
 
     $validationKey = md5(microtime());
     $newPassword = cot_randomstring();
+    $hashData = \cot\security\PasswordHasher::hash($newPassword);
     $updateData = [
-        'user_passsalt' => cot_unique(16),
-        'user_passfunc' => empty(Cot::$cfg['hashfunc']) ? 'sha256' : Cot::$cfg['hashfunc'],
+        'user_password' => $hashData['user_password'],
+        'user_passfunc' => $hashData['user_passfunc'],
+        'user_passsalt' => $hashData['user_passsalt'],
         'user_lostpass' => $validationKey,
     ];
-    $updateData['user_password'] = cot_hash($newPassword, $updateData['user_passsalt'], $updateData['user_passfunc']);
 
     Cot::$db->update(Cot::$db->users, $updateData, 'user_id = ?', $user['user_id']);
 

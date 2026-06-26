@@ -294,7 +294,7 @@ $t->assign([
     'LIST_CAT_PATH' => $catpath,
     'LIST_CAT_PATH_SHORT' => $catpath_short,
     'LIST_CAT_URL' => cot_url('page', $list_url_path),
-    'LIST_CAT_DESCRIPTION' => $cat['desc'],
+    'LIST_CAT_DESCRIPTION' => htmlspecialchars($cat['desc'], ENT_QUOTES, 'UTF-8'),
     'LIST_CAT_ICON' => $categoryIcon,
     'LIST_CAT_ICON_SRC' => !empty($cat['icon']) ? $cat['icon'] : '',
 

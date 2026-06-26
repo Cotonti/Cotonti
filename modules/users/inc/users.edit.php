@@ -9,6 +9,7 @@
 
 use cot\exceptions\NotFoundHttpException;
 use cot\modules\users\inc\UsersControlService;
+use cot\security\AuditLog;
 use cot\users\UsersHelper;
 use cot\users\UsersRepository;
 
@@ -138,9 +139,10 @@ if ($a === 'update') {
 	{
 		if (!empty($rusernewpass))
 		{
-			$ruser['user_passsalt'] = cot_unique(16);
-			$ruser['user_passfunc'] = empty($cfg['hashfunc']) ? 'sha256' : $cfg['hashfunc'];
-			$ruser['user_password'] = cot_hash($rusernewpass, $ruser['user_passsalt'], $ruser['user_passfunc']);
+			$hashData = \cot\security\PasswordHasher::hash($rusernewpass);
+			$ruser['user_password'] = $hashData['user_password'];
+			$ruser['user_passfunc'] = $hashData['user_passfunc'];
+			$ruser['user_passsalt'] = $hashData['user_passsalt'];
 		}
 
 		$ruser['user_name'] = ($ruser['user_name']=='') ? $urr['user_name'] : $ruser['user_name'];
@@ -200,6 +202,13 @@ if ($a === 'update') {
 		cot_extrafield_movefiles();
 
 		$ruser['user_maingrp'] = ($ruser['user_maingrp'] < COT_GROUP_MEMBERS && $id==1) ? COT_GROUP_SUPERADMINS : $ruser['user_maingrp'];
+
+		if ($ruser['user_maingrp'] != $urr['user_maingrp']) {
+			AuditLog::adminAction(
+				'user_group_change',
+				"user#$id group {$urr['user_maingrp']} -> {$ruser['user_maingrp']}"
+			);
+		}
 
 		if (!$rusergroupsms[$ruser['user_maingrp']])
 		{

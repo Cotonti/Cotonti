@@ -109,7 +109,23 @@ $cot_extrafields = null;
 /**
  * Registry for hash functions
  */
-$cot_hash_funcs = ['md5', 'sha1', 'sha256'];
+$cot_hash_funcs = ['md5', 'sha1', 'sha256', 'bcrypt', 'argon2id', 'argon2i'];
+
+/**
+ * Escape string for HTML output (secure fork helper)
+ */
+function cot_e(?string $value): string
+{
+	return \cot\security\TemplateSecurity::e($value);
+}
+
+/**
+ * Validate redirect URL is same-site
+ */
+function cot_safe_redirect_url(string $url): string
+{
+	return \cot\security\TemplateSecurity::safeUrl($url);
+}
 
 /**
  * Array of custom cot_import() filter callbacks
@@ -1382,6 +1398,10 @@ function cot_sendheaders($contentType = 'text/html', $responseCode = '200 OK', $
     header('Cache-Control: post-check=0,pre-check=0', false);
     header('Pragma: no-cache');
 
+    if (class_exists('cot\\security\\SecurityHeaders')) {
+        \cot\security\SecurityHeaders::apply();
+    }
+
     return true;
 }
 
@@ -1422,7 +1442,14 @@ function cot_setcookie($name, $value = '', $expire = '', $path = '', $domain = '
 		$domain = false;
 	}
 
-	return setcookie($name, $value, $expire, $path, $domain, $secure, $httponly);
+	return setcookie($name, $value, [
+		'expires' => (int) $expire,
+		'path' => $path,
+		'domain' => $domain !== false ? (string) $domain : '',
+		'secure' => (bool) $secure,
+		'httponly' => (bool) $httponly,
+		'samesite' => 'Lax',
+	]);
 }
 
 /**
@@ -1489,15 +1516,13 @@ function cot_title($mask, $params = [], $escape = true)
  */
 function cot_unique($length = 16)
 {
-	$string = sha1(mt_rand());
-	if ($length > 40)
-	{
-		for ($i=0; $i < floor($length / 40); $i++)
-		{
-			$string .= sha1(mt_rand());
-		}
+	$bytes = random_bytes(max(16, (int) ceil($length / 2)));
+	$string = bin2hex($bytes);
+	if ($length > strlen($string)) {
+		$string .= bin2hex(random_bytes((int) ceil(($length - strlen($string)) / 2)));
 	}
-	return(substr($string, 0, $length));
+
+	return substr($string, 0, $length);
 }
 
 /**
@@ -1509,13 +1534,15 @@ function cot_unique($length = 16)
  */
 function cot_randomstring($length = 8, $charlist = null)
 {
-	if (!is_string($charlist)) $charlist = 'ABCDEFGHIJKLMNOPRSTUVYZabcdefghijklmnoprstuvyz0123456789';
+	if (!is_string($charlist)) {
+        $charlist = 'ABCDEFGHIJKLMNOPRSTUVYZabcdefghijklmnoprstuvyz0123456789';
+    }
 	$max = strlen($charlist) - 1;
     $string = '';
-	for ($i=0; $i < $length; $i++)
-	{
-		$string .= $charlist[mt_rand(0, $max)];
+	for ($i = 0; $i < $length; $i++) {
+		$string .= $charlist[random_int(0, $max)];
 	}
+
 	return $string;
 }
 
@@ -5693,9 +5720,16 @@ function cot_check_xg($redirect = true)
  */
 function cot_check_xp()
 {
-	return (defined('COT_NO_ANTIXSS') || defined('COT_AUTH'))
-        ? $_SERVER['REQUEST_METHOD'] === 'POST'
-        : isset($_POST['x']);
+	if (defined('COT_NO_ANTIXSS')) {
+		return $_SERVER['REQUEST_METHOD'] === 'POST';
+	}
+	$x = cot_import('x', 'P', 'ALP');
+	if (empty($x)) {
+		$x = cot_import('x', 'G', 'ALP');
+	}
+
+	return $x === Cot::$sys['xk']
+        || (!empty(Cot::$sys['xk_prev']) && $x === Cot::$sys['xk_prev']);
 }
 
 /**

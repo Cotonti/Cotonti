@@ -9,6 +9,9 @@
 
 defined('COT_CODE') or die('Wrong URL');
 
+use cot\security\HookSecurity;
+use cot\security\PagePermissionPolicy;
+
 require_once cot_incfile('forms');
 
 $id = cot_import('id', 'G', 'INT');
@@ -21,9 +24,11 @@ if (empty($c) && !isset(Cot::$structure['page'][$c])) {
 list(Cot::$usr['auth_read'], Cot::$usr['auth_write'], Cot::$usr['isadmin']) = cot_auth('page', 'any');
 
 /* === Hook === */
+$hookRightsSnap = HookSecurity::snapshotUserRights();
 foreach (cot_getextplugins('page.add.first') as $pl) {
 	include $pl;
 }
+HookSecurity::enforceNoEscalation($hookRightsSnap, 'page.add.first');
 /* ===== */
 cot_block(Cot::$usr['auth_write']);
 
@@ -32,6 +37,7 @@ $parser_list = cot_get_parsers();
 
 if ($a == 'add') {
 	cot_shield_protect();
+	cot_check_xp();
 
 	/* === Hook === */
 	foreach (cot_getextplugins('page.add.add.first') as $pl) {
@@ -101,10 +107,12 @@ $rpage = [
 // Page cloning support
 $clone = cot_import('clone', 'G', 'INT');
 if ($clone > 0) {
-	$rpage = Cot::$db->query('SELECT * FROM ' . Cot::$db->pages . ' WHERE page_id = ?', $clone)->fetch();
-    if (!$rpage) {
+	$clonedPage = Cot::$db->query('SELECT * FROM ' . Cot::$db->pages . ' WHERE page_id = ?', $clone)->fetch();
+    if (!$clonedPage) {
         cot_die_message(404);
     }
+    PagePermissionPolicy::requireReadPage($clonedPage);
+    $rpage = $clonedPage;
 }
 
 if (empty($rpage['page_cat'])) {

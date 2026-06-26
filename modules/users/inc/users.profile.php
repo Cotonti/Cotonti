@@ -74,17 +74,25 @@ if ($a == 'update') {
 	if (!empty($rnewpass1) && !empty($rnewpass2) && !empty($roldpass)) {
 		if ($rnewpass1 != $rnewpass2) cot_error('pro_passdiffer', 'rnewpass2');
 		if (mb_strlen($rnewpass1) < 4) cot_error('pro_passtoshort', 'rnewpass1');
-		if (cot_hash($roldpass, $urr['user_passsalt'], $urr['user_passfunc']) != $urr['user_password']) cot_error('pro_wrongpass', 'roldpass');
+		$oldPasswordValid = \cot\security\PasswordHasher::verify(
+            $roldpass,
+            $urr['user_password'],
+            $urr['user_passfunc'],
+            $urr['user_passsalt']
+        ) || hash_equals(
+            cot_hash($roldpass, $urr['user_passsalt'], $urr['user_passfunc']),
+            $urr['user_password']
+        );
+		if (!$oldPasswordValid) {
+            cot_error('pro_wrongpass', 'roldpass');
+        }
 
 		if (!empty($ruseremail) && !empty($rmailpass) && Cot::$cfg['users']['useremailchange'] && $ruseremail != $urr['user_email']) {
 			cot_error('pro_emailandpass', 'ruseremail');
 		}
 
         if (!cot_error_found()) {
-			$ruserpass = array();
-			$ruserpass['user_passsalt'] = cot_unique(16);
-			$ruserpass['user_passfunc'] = empty(Cot::$cfg['hashfunc']) ? 'sha256' : Cot::$cfg['hashfunc'];
-			$ruserpass['user_password'] = cot_hash($rnewpass1, $ruserpass['user_passsalt'], $ruserpass['user_passfunc']);
+			$ruserpass = \cot\security\PasswordHasher::hash($rnewpass1);
 			Cot::$db->update(Cot::$db->users, $ruserpass, "user_id=" . Cot::$usr['id']);
 			unset($ruserpass);
 			cot_message('Password_updated');
@@ -102,8 +110,12 @@ if ($a == 'update') {
 		$res = $sqltmp->fetchColumn();
 
 		if (!Cot::$cfg['users']['user_email_noprotection']) {
-			$rmailpass = cot_hash($rmailpass, $urr['user_passsalt'], $urr['user_passfunc']);
-			if ($rmailpass != $urr['user_password']) cot_error('pro_wrongpass', 'rmailpass');
+			$legacyMailPass = cot_hash($rmailpass, $urr['user_passsalt'], $urr['user_passfunc']);
+			if ($rmailpass != $urr['user_password']
+                && $legacyMailPass != $urr['user_password']
+                && !\cot\security\PasswordHasher::verify($rmailpass, $urr['user_password'], $urr['user_passfunc'], $urr['user_passsalt'])) {
+                cot_error('pro_wrongpass', 'rmailpass');
+            }
 		}
 
 		if (!cot_check_email($ruseremail)) {

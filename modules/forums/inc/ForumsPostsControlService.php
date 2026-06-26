@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace cot\modules\forums\inc;
 
 use Cot;
+use cot\security\ForumsPermissionPolicy;
 use cot\services\ItemService;
 use cot\traits\GetInstanceTrait;
 use PDO;
@@ -31,12 +32,14 @@ class ForumsPostsControlService
             return false;
         }
 
+        ForumsPermissionPolicy::requireDeletePost($forumPost, (string) $forumPost['fp_cat']);
+
         $condition = 'fp_id = :postId';
         $params = ['postId' => $id];
 
         $result = $this->deleteByCondition($condition, $params);
 
-        cot_forums_resyncTopic($id, $forumPost['fp_posterid']);
+        cot_forums_resyncTopic((int) $forumPost['fp_topicid'], $forumPost['fp_posterid']);
 
         if (isset(Cot::$cfg['legacyMode']) && Cot::$cfg['legacyMode']) {
             // @deprecated in 0.9.26

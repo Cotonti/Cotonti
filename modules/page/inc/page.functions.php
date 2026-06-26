@@ -213,7 +213,7 @@ function cot_generate_pagetags(
 			'ID' => $page_data['page_id'],
 			'TITLE' => htmlspecialchars($page_data['page_title'], ENT_COMPAT, 'UTF-8', false),
             'BREADCRUMBS' => $breadcrumbs,
-			'ALIAS' => $page_data['page_alias'],
+			'ALIAS' => htmlspecialchars($page_data['page_alias'], ENT_QUOTES, 'UTF-8'),
 			'STATE' => $page_data['page_state'],
 			'STATUS' => $page_data['page_status'],
 			'LOCAL_STATUS' => $L['page_status_' . $page_data['page_status']],

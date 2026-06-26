@@ -84,7 +84,7 @@ foreach ($forumPosts as $post) {
         $post['fp_id'],
         'forums',
         Cot::$L['forums_post'],
-        $L['forums_postInTopic'] . ': "' . $post['ft_title'] . '"',
+        $L['forums_postInTopic'] . ': "' . htmlspecialchars($post['ft_title'], ENT_QUOTES, 'UTF-8') . '"',
         cot_string_truncate(strip_tags($post['fp_text']), 120, false),
         $helper->getPostUrl($post, false, true),
         (int) $post['fp_posterid']

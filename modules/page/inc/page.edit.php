@@ -11,6 +11,8 @@ use cot\exceptions\NotFoundHttpException;
 use cot\modules\page\inc\PageDictionary;
 use cot\modules\page\inc\PageRepository;
 use cot\modules\page\inc\PageControlService;
+use cot\security\HookSecurity;
+use cot\security\PagePermissionPolicy;
 
 defined('COT_CODE') or die('Wrong URL');
 
@@ -22,9 +24,11 @@ $c = cot_import('c', 'G', 'TXT');
 list(Cot::$usr['auth_read'], Cot::$usr['auth_write'], Cot::$usr['isadmin']) = cot_auth('page', 'any');
 
 /* === Hook === */
+$hookRightsSnap = HookSecurity::snapshotUserRights();
 foreach (cot_getextplugins('page.edit.first') as $pl) {
 	include $pl;
 }
+HookSecurity::enforceNoEscalation($hookRightsSnap, 'page.edit.first');
 /* ===== */
 
 cot_block(Cot::$usr['auth_read']);
@@ -43,24 +47,26 @@ $parser_list = cot_get_parsers();
 Cot::$sys['parser'] = $row_page['page_parser'];
 
 if ($a == 'update') {
+	cot_check_xp();
+
 	/* === Hook === */
 	foreach (cot_getextplugins('page.edit.update.first') as $pl) {
 		include $pl;
 	}
 	/* ===== */
 
+	PagePermissionPolicy::requireEditPage($row_page);
+
 	cot_block(Cot::$usr['isadmin'] || Cot::$usr['auth_write'] && Cot::$usr['id'] == $row_page['page_ownerid']);
 
 	$rpage = cot_page_import('POST', $row_page, Cot::$usr);
 
-	if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-		$rpagedelete = cot_import('rpagedelete', 'P', 'BOL');
-	} else {
-		$rpagedelete = cot_import('delete', 'G', 'BOL');
-		cot_check_xg();
-	}
+	PagePermissionPolicy::requireCategoryChange($row_page, $rpage['page_cat']);
+
+	$rpagedelete = cot_import('rpagedelete', 'P', 'BOL');
 
 	if ($rpagedelete) {
+		PagePermissionPolicy::requireDeletePage($row_page);
 		$resultOrMessage = PageControlService::getInstance()->delete($id, $row_page);
         if ($resultOrMessage !== false) {
             cot_message($resultOrMessage);

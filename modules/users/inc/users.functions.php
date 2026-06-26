@@ -82,9 +82,10 @@ function cot_add_user($ruser, $email = null, $name = null, $password = null, $ma
     }
     $ruser['user_maingrp'] = $tmp2;
 
-	$ruser['user_passsalt'] = cot_unique(16);
-	$ruser['user_passfunc'] = empty(Cot::$cfg['hashfunc']) ? 'sha256' : Cot::$cfg['hashfunc'];
-	$ruser['user_password'] = cot_hash($ruser['user_password'], $ruser['user_passsalt'], $ruser['user_passfunc']);
+    $hashData = \cot\security\PasswordHasher::hash($ruser['user_password']);
+    $ruser['user_password'] = $hashData['user_password'];
+    $ruser['user_passfunc'] = $hashData['user_passfunc'];
+    $ruser['user_passsalt'] = $hashData['user_passsalt'];
 
 	if (isset($ruser['user_birthdate'])) {
 		if (is_null($ruser['user_birthdate']) || $ruser['user_birthdate'] > Cot::$sys['now']) {
