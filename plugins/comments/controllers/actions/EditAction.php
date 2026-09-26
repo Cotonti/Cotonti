@@ -128,7 +128,7 @@ class EditAction extends BaseAction
 
         // Comeback url params
         if (!empty($this->comeback)) {
-            $cbDecoded = unserialize(base64_decode($this->comeback));
+            $cbDecoded = unserialize(base64_decode($this->comeback), ['allowed_classes' => false]);
             $this->cbExtensionCode = $cbDecoded[0];
             $this->cbUrlParams = $cbDecoded[1];
             $this->comeBackUrl = cot_url($this->cbExtensionCode, $this->cbUrlParams, '', true);
@@ -140,7 +140,11 @@ class EditAction extends BaseAction
 
         $comeBackUrl = cot_import('cbu', 'P', 'TXT');
         unset($_POST['cbu']);
-        if (!empty($comeBackUrl)) {
+        if (
+            !empty($comeBackUrl)
+            && mb_substr($comeBackUrl, 0, 2) !== '//'
+            && (preg_match('#^/[^/]#', $comeBackUrl) || cot_url_check($comeBackUrl))
+        ) {
             $this->comeBackUrl = $comeBackUrl;
             return;
         }
