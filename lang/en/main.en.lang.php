@@ -220,6 +220,7 @@ $L['Overview'] = 'Overview';
 $L['Owner'] = 'Owner';
 $L['Page'] = 'Page';
 $L['Pages'] = 'Pages';
+$L['Pagination'] = 'Pagination';
 $L['Parameter'] = 'Parameter';
 $L['Parameters'] = 'Parameters';
 $L['Parser'] = 'Parser';
