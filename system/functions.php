@@ -3127,7 +3127,11 @@ function cot_imageresize(
         $source_width,
         $source_height
     );
-	imagedestroy($source_data);
+    if (version_compare(PHP_VERSION, '8.0.0', '<')) {
+        imagedestroy($source_data);
+    }
+    unset($source_data);
+
 	$canvas = ($sharpen) ? cot_imagesharpen($canvas, $source_width, $target_width) : $canvas;
 
 	if ($target == 'return') {
@@ -3135,12 +3139,18 @@ function cot_imageresize(
 		$fn_output($canvas, null, $quality);
 		$data = ob_get_contents();
 		ob_end_clean();
-		imagedestroy($canvas);
+        if (version_compare(PHP_VERSION, '8.0.0', '<')) {
+            imagedestroy($canvas);
+        }
+        unset($canvas);
 		return $data;
 
 	} else {
 		$result = $fn_output($canvas, $target, $quality);
-		imagedestroy($canvas);
+        if (version_compare(PHP_VERSION, '8.0.0', '<')) {
+            imagedestroy($canvas);
+        }
+        unset($canvas);
 		return $result;
 	}
 }

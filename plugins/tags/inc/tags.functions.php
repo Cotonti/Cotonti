@@ -384,10 +384,8 @@ function cot_tag_remove($tag, $item, $area, $extra = null)
     if (cot_tag_isset($tag, $item, $area, $extra)) {
 		$query = "DELETE FROM $db_tag_references
 			WHERE `tag` = " . $db->quote($tag) . " AND tag_item = $item AND tag_area = '$area'";
-		if (!is_null($extra))
-		{
-			foreach ($extra as $key => $val)
-			{
+		if (!is_null($extra)) {
+			foreach ($extra as $key => $val) {
 				$query .= " AND $key = " . $db->quote($val);
 			}
 		}

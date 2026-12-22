@@ -1,11 +1,11 @@
 User-agent: *
 Disallow: /datas
-# Disallow: /images
-# Disallow: /js
-# Disallow: /lang
-# Disallow: /lib
-# Disallow: /themes
-# Disallow: /system
+Disallow: /images
+Disallow: /js
+Disallow: /lang
+Disallow: /lib
+Disallow: /themes
+Disallow: /system
 
 Disallow: /message
 Disallow: /tags
