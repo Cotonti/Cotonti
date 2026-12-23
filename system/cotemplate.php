@@ -1920,7 +1920,7 @@ class Cotpl_var
                 function ($matches) use ($params, $thisPlaceHolder) {
                     $var = new Cotpl_var($matches['tag']);
                     // Если слово '$this' содержится в результатах отработки тега, его не надо менять ниже
-                    return str_replace('$this', $thisPlaceHolder, $var->evaluate($params['tpl']));
+                    return str_replace('$this', $thisPlaceHolder, $var->evaluate($params['tpl']) ?? '');
                 },
                 $argument
             );
